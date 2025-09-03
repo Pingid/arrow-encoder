@@ -1,0 +1,4 @@
+[alias]
+test-55 = "test --no-default-features --features arrow-55"
+test-56 = "test --no-default-features --features arrow-56"
+test-all = "sh -c 'cargo test --no-default-features --features arrow-55 && cargo test --no-default-features --features arrow-56'"

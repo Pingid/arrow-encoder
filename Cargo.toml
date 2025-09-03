@@ -1,12 +1,18 @@
 [package]
+edition = "2024"
 name = "arrow-encoder"
 version = "0.0.1"
-edition = "2024"
 
 [dependencies]
-arrow = "56"
+arrow_v55 = {package = "arrow", version = "55", optional = true}
+arrow_v56 = {package = "arrow", version = "56", optional = true}
 base64 = "0.22"
 chrono = "0.4"
 half = "2.6"
 serde_json = "1"
 thiserror = "2"
+
+[features]
+arrow-55 = ["dep:arrow_v55"]
+arrow-56 = ["dep:arrow_v56"]
+default = ["arrow-56"]

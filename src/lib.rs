@@ -1,3 +1,14 @@
+// Select Arrow crate version via features and expose it as `arrow`
+// Only one of `arrow-55` or `arrow-56` should be enabled
+#[cfg(all(feature = "arrow-55", feature = "arrow-56"))]
+compile_error!("Features 'arrow-55' and 'arrow-56' are mutually exclusive");
+
+#[cfg(feature = "arrow-55")]
+extern crate arrow_v55 as arrow;
+
+#[cfg(feature = "arrow-56")]
+extern crate arrow_v56 as arrow;
+
 use std::any::Any;
 use std::sync::Arc;
 
@@ -259,9 +270,8 @@ make_encoder!(EncodeBuilder {
     (LargeBinary, LargeBinaryBuilder),
     (BinaryView, BinaryViewBuilder),
 
-    // // Decimal variants
+    // Decimal variants
     (Decimal32, Decimal32Builder),
-    // (Decimal64, Decimal64Array),
     (Decimal128, Decimal128Builder),
     (Decimal256, Decimal256Builder),
 
@@ -275,6 +285,11 @@ make_encoder!(EncodeBuilder {
     (Dictionary, DictionaryBuilderWrapper),
     (Map, MapBuilderWrapper),
 });
+
+// Arrow 55 does not provide Decimal32Builder. Provide a compatibility alias
+// so the enum compiles, but Decimal32 paths are disabled elsewhere.
+#[cfg(feature = "arrow-55")]
+type Decimal32Builder = Decimal128Builder;
 
 pub struct ListBuilderWrapper {
     builder: ListBuilder<Box<EncodeBuilder>>,
@@ -792,6 +807,7 @@ impl EncodeBuilder {
             }
 
             // Decimal variants - use Decimal128Builder for smaller decimals
+            #[cfg(feature = "arrow-56")]
             Decimal32(precision, scale) => Ok(EncodeBuilder::Decimal32(
                 Decimal32Builder::new().with_precision_and_scale(*precision, *scale)?,
             )),
@@ -998,6 +1014,7 @@ impl EncodeBuilder {
             }
 
             // Decimal variants - same as try_new since they don't use capacity
+            #[cfg(feature = "arrow-56")]
             Decimal32(precision, scale) => Ok(EncodeBuilder::Decimal32(
                 Decimal32Builder::new().with_precision_and_scale(*precision, *scale)?,
             )),
