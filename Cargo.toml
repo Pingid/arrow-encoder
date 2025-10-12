@@ -4,9 +4,9 @@ name = "arrow-encoder"
 version = "0.0.1"
 
 [dependencies]
-arrow_v54 = {package = "arrow", version = "54", optional = true}
-arrow_v55 = {package = "arrow", version = "55", optional = true}
-arrow_v56 = {package = "arrow", version = "56", optional = true}
+arrow_v54 = { package = "arrow", version = "54", optional = true }
+arrow_v55 = { package = "arrow", version = "55", optional = true }
+arrow_v56 = { package = "arrow", version = "56", optional = true }
 base64 = { version = "0.22", optional = true }
 chrono = { version = "0.4", optional = true }
 half = { version = "2.6", optional = true }
@@ -17,10 +17,5 @@ thiserror = "2"
 arrow-54 = ["dep:arrow_v54"]
 arrow-55 = ["dep:arrow_v55"]
 arrow-56 = ["dep:arrow_v56"]
-json = [
-    "dep:base64",
-    "dep:chrono",
-    "dep:half",
-    "dep:serde_json",
-]
+json = ["dep:base64", "dep:chrono", "dep:half", "dep:serde_json"]
 default = ["arrow-56", "json"]
