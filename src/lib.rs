@@ -1,3 +1,5 @@
+#![feature(backtrace_frames)]
+
 // Select Arrow crate version via features and expose it as `arrow`
 // Only one Arrow version feature should be enabled
 #[cfg(any(
@@ -18,16 +20,18 @@ extern crate arrow_v56 as arrow;
 use std::any::Any;
 use std::sync::Arc;
 
-use arrow::{
-    array::{ArrayRef, RecordBatch},
-    datatypes::{Field, Schema},
-    error::ArrowError,
-};
+use arrow::array::{ArrayRef, RecordBatch};
+use arrow::datatypes::{Field, Schema};
+use arrow::error::ArrowError;
 
 #[cfg(feature = "json")]
 mod json;
 #[cfg(feature = "json")]
 pub use json::*;
+
+mod arrow_target;
+mod core;
+mod json_source;
 
 pub trait RowBuilder {
     type Error;
@@ -214,15 +218,11 @@ macro_rules! make_encoder {
     };
 }
 
-use arrow::array::MapFieldNames;
-use arrow::array::StructArray;
-use arrow::array::*;
+use arrow::array::{MapFieldNames, StructArray, *};
+use arrow::datatypes::DataType::{self, *};
 use arrow::datatypes::IntervalUnit::*;
 use arrow::datatypes::TimeUnit::*;
-use arrow::datatypes::{
-    DataType::{self, *},
-    Fields, Int32Type,
-};
+use arrow::datatypes::{Fields, Int32Type};
 
 make_encoder!(EncodeBuilder {
     (Null, NullBuilder),
