@@ -31,17 +31,15 @@ mod tests {
             Field::new("age", DataType::Int64, true),
         ]));
 
-        let mut encoder = JsonEncoder::from_schema(&schema);
-
-        // let batcher = ArrowRecordBatcher::new(schema, JsonCastPolicy, 1);
-        // let mut batches = BatchEncode::new(encoder, batcher);
+        let encoder = JsonEncoder::from_schema(&schema);
+        let batcher = ArrowRecordBatcher::new(schema, 1);
+        let mut batches = BatchEncode::new(encoder, batcher);
         for row in rows.into_iter() {
-            encoder.append(&row);
-            // if let Ok(Some(batch)) = batches.append_row(&row) {
-            //     println!("Batch: {:?}", batch);
-            // }
+            match batches.append_row(&row) {
+                Ok(Some(batch)) => println!("Batch: {:?}", batch),
+                Ok(None) => (),
+                Err(e) => panic!("Error: {:?}", e),
+            }
         }
-        // let last = batches.finish();
-        // println!("Last batch: {:?}", last);
     }
 }

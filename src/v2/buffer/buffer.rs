@@ -1,8 +1,10 @@
+#[derive(Debug)]
 pub struct ColumnBuffer {
     pub(crate) kind: BufferKind,
     pub(crate) validity: Vec<bool>,
 }
 
+#[derive(Debug)]
 pub enum BufferKind {
     Null,
     Boolean(Vec<bool>),
