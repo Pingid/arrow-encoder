@@ -213,9 +213,7 @@ pub struct FixedSizeListBuilderWrapper {
 
 impl FixedSizeListBuilderWrapper {
     pub fn new(
-        builder: FixedSizeListBuilder<Box<EncodeBuilder>>,
-        field: Arc<Field>,
-        size: i32,
+        builder: FixedSizeListBuilder<Box<EncodeBuilder>>, field: Arc<Field>, size: i32,
     ) -> Self {
         Self {
             builder,
@@ -286,7 +284,7 @@ impl ArrayBuilder for FixedSizeListBuilderWrapper {
 pub struct StructBuilderWrapper {
     // builder: StructBuilder,
     pub fields: Fields,
-    pub builders: Vec<Box<EncodeBuilder>>,
+    pub builders: Vec<EncodeBuilder>,
     pub null_buffer_builder: NullBufferBuilder,
 }
 
@@ -317,7 +315,7 @@ impl ArrayBuilder for StructBuilderWrapper {
 }
 
 impl StructBuilderWrapper {
-    pub fn new(fields: Fields, builders: Vec<Box<EncodeBuilder>>) -> Self {
+    pub fn new(fields: Fields, builders: Vec<EncodeBuilder>) -> Self {
         if fields.len() != builders.len() {
             panic!("Number of fields is not equal to the number of field_builders.");
         }
@@ -708,9 +706,9 @@ impl EncodeBuilder {
 
             // Struct variant
             Struct(fields) => {
-                let field_builders: Vec<Box<EncodeBuilder>> = fields
+                let field_builders: Vec<EncodeBuilder> = fields
                     .iter()
-                    .map(|f| EncodeBuilder::try_new(f.data_type()).map(Box::new))
+                    .map(|f| EncodeBuilder::try_new(f.data_type()))
                     .collect::<Result<Vec<_>, _>>()?;
 
                 Ok(EncodeBuilder::Struct(StructBuilderWrapper::new(
@@ -766,8 +764,7 @@ impl EncodeBuilder {
     }
 
     pub fn try_with_capacity(
-        data_type: &DataType,
-        capacity: usize,
+        data_type: &DataType, capacity: usize,
     ) -> Result<Self, EncodeBuilderError> {
         match data_type {
             Null => Ok(EncodeBuilder::Null(NullBuilder::new())),
@@ -898,11 +895,9 @@ impl EncodeBuilder {
 
             // Struct variant
             Struct(fields) => {
-                let field_builders: Vec<Box<EncodeBuilder>> = fields
+                let field_builders: Vec<EncodeBuilder> = fields
                     .iter()
-                    .map(|f| {
-                        EncodeBuilder::try_with_capacity(f.data_type(), capacity).map(Box::new)
-                    })
+                    .map(|f| EncodeBuilder::try_with_capacity(f.data_type(), capacity))
                     .collect::<Result<Vec<_>, _>>()?;
 
                 Ok(EncodeBuilder::Struct(StructBuilderWrapper::new(

@@ -1,9 +1,12 @@
-use arrow::{
-    array::{ArrayRef, RecordBatch},
-    datatypes::{Field, Schema},
-    error::ArrowError,
-};
-use std::{marker::PhantomData, sync::Arc};
+use std::marker::PhantomData;
+use std::sync::Arc;
+
+use arrow::array::{ArrayRef, RecordBatch};
+use arrow::datatypes::{Field, Schema};
+use arrow::error::ArrowError;
+
+mod builder;
+pub use builder::*;
 
 /// Per-column encoder for a given row type.
 pub trait FieldEncoder<Row> {
@@ -32,8 +35,7 @@ pub struct RowBatcher<E, Row> {
 }
 
 impl<E, Row> RowBatcher<E, Row>
-where
-    E: FieldEncoder<Row>,
+where E: FieldEncoder<Row>
 {
     /// Construct from an existing set of column encoders.
     pub fn new(schema: Arc<Schema>, cols: Vec<E>, batch_size: usize) -> Self {
@@ -78,14 +80,11 @@ where
 }
 
 impl<E, Row> RowBatcher<E, Row>
-where
-    E: FieldEncoderFactory<Row>,
+where E: FieldEncoderFactory<Row>
 {
     /// Build encoders for each field in the schema using `FieldEncoderFactory`.
     pub fn from_schema(
-        schema: Arc<Schema>,
-        batch_size: usize,
-        capacity: usize,
+        schema: Arc<Schema>, batch_size: usize, capacity: usize,
     ) -> Result<Self, E::Error> {
         let cols = schema
             .fields()
@@ -109,29 +108,23 @@ where
     I: Iterator<Item = Row>,
 {
     pub fn from_schema(
-        schema: Arc<Schema>,
-        values: I,
-        batch_size: usize,
-        capacity: usize,
+        schema: Arc<Schema>, values: I, batch_size: usize, capacity: usize,
     ) -> Result<Self, E::Error> {
         let batcher = RowBatcher::<E, Row>::from_schema(schema, batch_size, capacity)?;
         Ok(Self { values, batcher })
     }
 
     /// Construct from pre-built column encoders.
+    #[allow(dead_code)]
     pub fn new_with_cols(schema: Arc<Schema>, cols: Vec<E>, values: I, batch_size: usize) -> Self
-    where
-        E: FieldEncoder<Row>,
-    {
+    where E: FieldEncoder<Row> {
         let batcher = RowBatcher::new(schema, cols, batch_size);
         Self { values, batcher }
     }
 
     /// Fills up to `batch_size` rows or until the input iterator is exhausted.
     pub fn write_next(&mut self) -> Result<Option<RecordBatch>, E::Error>
-    where
-        E::Error: From<ArrowError>,
-    {
+    where E::Error: From<ArrowError> {
         while !self.batcher.is_full() {
             match self.values.next() {
                 Some(row) => self.batcher.push_row(&row)?,
@@ -151,6 +144,7 @@ where
         (self.batcher, self.values)
     }
 
+    #[allow(dead_code)]
     pub fn batcher(&self) -> &RowBatcher<E, Row> {
         &self.batcher
     }
@@ -171,12 +165,14 @@ where
 
 /// Options for schema inference (you can extend this over time).
 #[derive(Clone, Debug, Default)]
+#[allow(dead_code)]
 pub struct InferOptions {
     /// Maximum number of rows to look at during inference (optional).
     pub max_rows: Option<usize>,
 }
 
 /// Trait for dynamic / inferred schema support on a row source.
+#[allow(dead_code)]
 pub trait SchemaBuilder<Row> {
     type Error;
 
@@ -188,6 +184,7 @@ pub trait SchemaBuilder<Row> {
 }
 
 /// Marker trait for encoders that support schema inference for `Row`.
+#[allow(dead_code)]
 pub trait SupportsSchemaInference<Row> {
     type Error;
     type Builder: SchemaBuilder<Row, Error = Self::Error>;
@@ -199,6 +196,7 @@ pub trait SupportsSchemaInference<Row> {
 ///
 /// This is intentionally simple; if you want `max_rows` to actually
 /// short-circuit, you can add a more advanced version that works on an Iterator.
+#[allow(dead_code)]
 pub fn infer_schema<Row, B, I>(mut builder: B, rows: I) -> Result<Arc<Schema>, B::Error>
 where
     B: SchemaBuilder<Row>,
