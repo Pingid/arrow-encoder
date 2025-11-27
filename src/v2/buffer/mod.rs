@@ -21,6 +21,14 @@ macro_rules! make_any_builder {
             }
         }
 
+        impl std::fmt::Debug for AnyBuilder {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                match self {
+                    $( AnyBuilder::$name(_) => write!(f, "AnyBuilder::{}", stringify!($name)), )*
+                }
+            }
+        }
+
         $(
             impl From<NullableBuilder<$storage>> for AnyBuilder {
                 fn from(s: NullableBuilder<$storage>) -> Self {
