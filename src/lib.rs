@@ -16,6 +16,7 @@ extern crate arrow_v55 as arrow;
 extern crate arrow_v56 as arrow;
 
 mod core;
+pub mod v2;
 
 #[cfg(feature = "json")]
 mod json;
