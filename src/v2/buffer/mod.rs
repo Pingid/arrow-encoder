@@ -1,45 +1,47 @@
+use arrow::datatypes::DataType;
+
 mod buffer;
 mod nullable;
 mod storage;
 
-use arrow::datatypes::DataType;
 pub use buffer::*;
 pub use nullable::*;
 pub use storage::*;
 
-macro_rules! make_any_builder {
-    ($($name:ident => $storage:ty),* $(,)?) => {
-        pub enum AnyBuilder {
+macro_rules! make_column_builder {
+    ($id:ident $($name:ident => $storage:ty),* $(,)?) => {
+        pub enum $id {
             $( $name(NullableBuilder<$storage>) ),*
         }
 
-        impl AnyBuilder {
+        impl $id {
             pub fn finish(self) -> ColumnBuffer {
                 match self {
-                    $( AnyBuilder::$name(s) => s.finish(), )*
+                    $( Self::$name(s) => s.finish(), )*
                 }
             }
         }
 
-        impl std::fmt::Debug for AnyBuilder {
+        impl std::fmt::Debug for $id {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 match self {
-                    $( AnyBuilder::$name(_) => write!(f, "AnyBuilder::{}", stringify!($name)), )*
+                    $( Self::$name(_) => write!(f, "{}::{}",stringify!($id), stringify!($name)), )*
                 }
             }
         }
 
         $(
-            impl From<NullableBuilder<$storage>> for AnyBuilder {
+            impl From<NullableBuilder<$storage>> for $id {
                 fn from(s: NullableBuilder<$storage>) -> Self {
-                    AnyBuilder::$name(s)
+                    Self::$name(s)
                 }
             }
         )*
     };
 }
 
-make_any_builder!(
+make_column_builder!(
+    ColumnBuilder
     Null => NullStorage,
     Bool => PrimitiveStorage<bool>,
     Int8 => PrimitiveStorage<i8>,
@@ -56,7 +58,7 @@ make_any_builder!(
     Utf8 => StrStorage,
 );
 
-impl AnyBuilder {
+impl ColumnBuilder {
     /// Simple constructor without capacity hints.
     pub fn from_datatype(dt: &DataType) -> Option<Self> {
         Self::from_datatype_with_capacity(dt, 0, 0)
@@ -68,7 +70,7 @@ impl AnyBuilder {
     ) -> Option<Self> {
         use DataType::*;
 
-        let builder: AnyBuilder = match dt {
+        let builder: ColumnBuilder = match dt {
             Null => NullableBuilder::<NullStorage>::with_capacity(rows, value_hint).into(),
             Boolean => {
                 NullableBuilder::<PrimitiveStorage<bool>>::with_capacity(rows, value_hint).into()

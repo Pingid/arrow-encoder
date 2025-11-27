@@ -1,23 +1,23 @@
 use arrow::datatypes::Field;
 
-use crate::v2::{AnyBuilder, CastPolicy, CoerceError, ColumnBuffer, RawValue};
+use crate::v2::{CastPolicy, CoerceError, ColumnBuffer, ColumnBuilder, RawValue};
 
 #[derive(Debug)]
 pub struct ColumnEncoder<P: CastPolicy> {
-    builder: AnyBuilder,
+    builder: ColumnBuilder,
     policy: P,
 }
 
 impl<P: CastPolicy> ColumnEncoder<P> {
     pub fn from_field(field: &Field, policy: P) -> Self {
         Self {
-            builder: AnyBuilder::from_datatype(field.data_type()).unwrap(),
+            builder: ColumnBuilder::from_datatype(field.data_type()).unwrap(),
             policy,
         }
     }
 
     pub fn append_raw(&mut self, raw: RawValue<'_>) -> Result<(), CoerceError> {
-        use AnyBuilder::*;
+        use ColumnBuilder::*;
         match &mut self.builder {
             Null(b) => {
                 b.append_null();

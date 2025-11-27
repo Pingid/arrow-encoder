@@ -1,12 +1,12 @@
-mod arrow_array;
 mod backend;
 mod buffer;
 mod encode;
+mod source;
 
-pub use arrow_array::*;
 pub use backend::*;
 pub use buffer::*;
 pub use encode::*;
+pub use source::*;
 
 /// Consumer api examples
 #[cfg(test)]
