@@ -1,6 +1,7 @@
-// src/v2/core/column/builder.rs
-use super::{BufferKind, CastPolicy, CoerceError, ColumnBuffer};
-use crate::v2::core::{DurationNano, RawValue, TimestampNano};
+use super::{
+    CoerceError, CoercePolicy, ColumnOutput, ColumnValues, DurationNano, PathSegment, SourceValue,
+    TemporalNano,
+};
 
 mod nested;
 mod nullable;
@@ -8,9 +9,12 @@ mod storage;
 
 pub use nested::{ListBuilder, StructBuilder};
 pub use nullable::NullableBuilder;
-pub use storage::{NullStorage, PrimitiveStorage, SliceStorage, ValueStorage};
+pub use storage::{
+    FinishableStorage, FixedSizeBinaryStorage, NullStorage, PrimitiveStorage, SliceStorage,
+    ValueStorage,
+};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum ColumnBuilder {
     // leaf / primitive
     Null(NullableBuilder<NullStorage>),
@@ -25,9 +29,12 @@ pub enum ColumnBuilder {
     UInt64(NullableBuilder<PrimitiveStorage<u64>>),
     Float32(NullableBuilder<PrimitiveStorage<f32>>),
     Float64(NullableBuilder<PrimitiveStorage<f64>>),
-    Timestamp(NullableBuilder<PrimitiveStorage<TimestampNano>>),
+    Timestamp(NullableBuilder<PrimitiveStorage<TemporalNano>>),
     Duration(NullableBuilder<PrimitiveStorage<DurationNano>>),
-    Slice(NullableBuilder<SliceStorage>),
+    Decimal128(NullableBuilder<PrimitiveStorage<i128>>),
+    Utf8(NullableBuilder<SliceStorage>),
+    Binary(NullableBuilder<SliceStorage>),
+    FixedSizeBinary(NullableBuilder<FixedSizeBinaryStorage>),
 
     // nested
     List(ListBuilder),
@@ -52,14 +59,47 @@ impl ColumnBuilder {
             Float64(b) => b.len(),
             Timestamp(b) => b.len(),
             Duration(b) => b.len(),
-            Slice(b) => b.len(),
+            Decimal128(b) => b.len(),
+            Utf8(b) => b.len(),
+            Binary(b) => b.len(),
+            FixedSizeBinary(b) => b.len(),
             List(b) => b.len(),
             Struct(b) => b.len(),
         }
     }
 
-    pub fn append_raw<P: CastPolicy>(
-        &mut self, policy: &P, raw: RawValue<'_>,
+    /// Recursively appends a null/default value to keep lengths in sync
+    pub fn append_null(&mut self) {
+        use ColumnBuilder::*;
+        match self {
+            // Primitives: delegate to the NullableBuilder's append_null
+            Null(b) => b.append_null(),
+            Boolean(b) => b.append_null(),
+            Int8(b) => b.append_null(),
+            Int16(b) => b.append_null(),
+            Int32(b) => b.append_null(),
+            Int64(b) => b.append_null(),
+            UInt8(b) => b.append_null(),
+            UInt16(b) => b.append_null(),
+            UInt32(b) => b.append_null(),
+            UInt64(b) => b.append_null(),
+            Float32(b) => b.append_null(),
+            Float64(b) => b.append_null(),
+            Timestamp(b) => b.append_null(),
+            Duration(b) => b.append_null(),
+            Decimal128(b) => b.append_null(),
+            Utf8(b) => b.append_null(),
+            Binary(b) => b.append_null(),
+            FixedSizeBinary(b) => b.append_null(),
+
+            // Nested: Recursive step
+            List(b) => b.append_null(),
+            Struct(b) => b.append_null(),
+        }
+    }
+
+    pub fn append_raw<P: CoercePolicy>(
+        &mut self, policy: &P, raw: SourceValue<'_>,
     ) -> Result<(), CoerceError> {
         use ColumnBuilder::*;
 
@@ -134,8 +174,23 @@ impl ColumnBuilder {
                 b.append(v);
                 Ok(())
             }
-            Slice(b) => {
+            Decimal128(b) => {
+                let v = policy.coerce_decimal128(raw)?;
+                b.append(v);
+                Ok(())
+            }
+            Utf8(b) => {
                 let s = policy.coerce_str(raw)?;
+                b.append(s.map(|s| s.into_bytes()));
+                Ok(())
+            }
+            Binary(b) => {
+                let s = policy.coerce_binary(raw)?;
+                b.append(s);
+                Ok(())
+            }
+            FixedSizeBinary(b) => {
+                let s = policy.coerce_binary(raw)?;
                 b.append(s);
                 Ok(())
             }
@@ -146,7 +201,7 @@ impl ColumnBuilder {
         }
     }
 
-    pub fn finish(self) -> ColumnBuffer {
+    pub fn finish(&mut self) -> ColumnOutput {
         use ColumnBuilder::*;
         match self {
             Null(b) => b.finish(),
@@ -163,7 +218,10 @@ impl ColumnBuilder {
             Float64(b) => b.finish(),
             Timestamp(b) => b.finish(),
             Duration(b) => b.finish(),
-            Slice(b) => b.finish(),
+            Decimal128(b) => b.finish(),
+            Utf8(b) => b.finish(),
+            Binary(b) => b.finish(),
+            FixedSizeBinary(b) => b.finish(),
             List(b) => b.finish(),
             Struct(b) => b.finish(),
         }

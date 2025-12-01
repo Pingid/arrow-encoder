@@ -35,12 +35,6 @@ impl ToArrowArray for ArrowBackend {
             }
         }
 
-        // fn make_2<R: Array, A, B: From<Vec<A>>>(
-        //     f: impl FnOnce(B, Option<NullBuffer>) -> R, values: Vec<A>, validity: Vec<bool>,
-        // ) -> Arc<R> {
-        //     Arc::new(f(values.into(), make_nulls(validity)))
-        // }
-
         fn scalar<R: Array, I: IntoIterator<Item = A>, A: Into<B>, B: ArrowNativeType>(
             f: impl FnOnce(ScalarBuffer<B>, Option<NullBuffer>) -> R, values: I,
             validity: Vec<bool>,
