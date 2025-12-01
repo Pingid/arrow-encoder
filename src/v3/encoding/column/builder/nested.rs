@@ -1,11 +1,9 @@
-// src/v2/core/column/nested.rs
 use std::collections::HashMap;
 
-use super::{BufferKind, CastPolicy, CoerceError, ColumnBuffer, ColumnBuilder};
-use crate::v2::core::RawValue;
+use super::{ColumnValues, CoercePolicy, CoerceError, ColumnOutput, ColumnBuilder, SourceValue};
 
 /// Builder for a `List<T>` column.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ListBuilder {
     offsets: Vec<i32>,
     validity: Vec<bool>,
@@ -27,17 +25,23 @@ impl ListBuilder {
         self.validity.len()
     }
 
-    pub fn append_raw<P: CastPolicy>(
-        &mut self, policy: &P, raw: RawValue<'_>,
+    pub fn append_null(&mut self) {
+        // For null lists, we push the same offset (empty list)
+        let last = *self.offsets.last().unwrap();
+        self.offsets.push(last);
+        self.validity.push(false);
+        // No need to append to child values since it's an empty list
+    }
+
+    pub fn append_raw<P: CoercePolicy>(
+        &mut self, policy: &P, raw: SourceValue<'_>,
     ) -> Result<(), CoerceError> {
         match raw {
-            RawValue::Null => {
-                let last = *self.offsets.last().unwrap();
-                self.offsets.push(last);
-                self.validity.push(false);
+            SourceValue::Null => {
+                self.append_null();
                 Ok(())
             }
-            RawValue::List(items) => {
+            SourceValue::List(items) => {
                 let mut count = 0_i32;
                 for item in items {
                     self.values.append_raw(policy, item)?;
@@ -52,13 +56,18 @@ impl ListBuilder {
         }
     }
 
-    pub fn finish(self) -> ColumnBuffer {
-        ColumnBuffer {
-            kind: BufferKind::List {
-                offsets: self.offsets,
+    pub fn finish(&mut self) -> ColumnOutput {
+        let offset_len = self.offsets.len();
+        let offsets = std::mem::replace(&mut self.offsets, Vec::with_capacity(offset_len));
+        self.offsets.push(0);
+        let validity_len = self.validity.len();
+        let validity = std::mem::replace(&mut self.validity, Vec::with_capacity(validity_len));
+        ColumnOutput {
+            kind: ColumnValues::List {
+                offsets,
                 values: Box::new(self.values.finish()),
             },
-            validity: self.validity,
+            validity,
         }
     }
 }
@@ -66,29 +75,22 @@ impl ListBuilder {
 /// Builder for a struct column.
 ///
 /// Stores child columns in *schema* order; field names only exist here so we
-/// can route row values correctly. The final `BufferKind::Struct` doesn’t need names.
-#[derive(Debug)]
+/// can route row values correctly. The final `BufferKind::Struct` doesn't need names.
+#[derive(Debug, Clone)]
 pub struct StructBuilder {
     field_names: Vec<String>,
     fields: Vec<ColumnBuilder>,
     validity: Vec<bool>,
-    name_to_index: HashMap<String, usize>,
 }
 
 impl StructBuilder {
     pub fn new(field_names: Vec<String>, fields: Vec<ColumnBuilder>, rows_hint: usize) -> Self {
         assert_eq!(field_names.len(), fields.len());
-        let name_to_index = field_names
-            .iter()
-            .enumerate()
-            .map(|(i, n)| (n.clone(), i))
-            .collect();
 
         Self {
             field_names,
             fields,
             validity: Vec::with_capacity(rows_hint),
-            name_to_index,
         }
     }
 
@@ -96,24 +98,34 @@ impl StructBuilder {
         self.validity.len()
     }
 
-    pub fn append_raw<P: CastPolicy>(
-        &mut self, policy: &P, raw: RawValue<'_>,
+    pub fn append_null(&mut self) {
+        self.validity.push(false);
+        // CRITICAL: Keep children in sync!
+        for col in &mut self.fields {
+            col.append_null();
+        }
+    }
+
+    pub fn append_raw<P: CoercePolicy>(
+        &mut self, policy: &P, raw: SourceValue<'_>,
     ) -> Result<(), CoerceError> {
         match raw {
-            RawValue::Null => {
-                // entire struct is null: don't append to child fields, just mark null.
-                self.validity.push(false);
+            SourceValue::Null => {
+                self.append_null(); // Use the new method
                 Ok(())
             }
-            RawValue::Struct(entries) => {
+            SourceValue::Struct(entries) => {
                 // map row values by name for easy lookup
-                let map: HashMap<&str, &RawValue<'_>> =
+                let map: HashMap<&str, &SourceValue<'_>> =
                     entries.iter().map(|(name, v)| (*name, v)).collect();
 
                 // for each struct field in schema order, append raw or null
                 for (name, col) in self.field_names.iter().zip(self.fields.iter_mut()) {
-                    let raw_field = map.get(name.as_str()).copied().unwrap_or(&RawValue::Null);
-                    col.append_raw(policy, raw_field.clone())?;
+                    let raw_field = map
+                        .get(name.as_str())
+                        .map(|v| (*v).clone())
+                        .unwrap_or(SourceValue::Null);
+                    col.append_raw(policy, raw_field)?;
                 }
 
                 // mark struct itself valid
@@ -124,11 +136,13 @@ impl StructBuilder {
         }
     }
 
-    pub fn finish(self) -> ColumnBuffer {
-        let fields = self.fields.into_iter().map(|c| c.finish()).collect();
-        ColumnBuffer {
-            kind: BufferKind::Struct { fields },
-            validity: self.validity,
+    pub fn finish(&mut self) -> ColumnOutput {
+        let validity_len = self.validity.len();
+        let validity = std::mem::replace(&mut self.validity, Vec::with_capacity(validity_len));
+        let fields = self.fields.iter_mut().map(|c| c.finish()).collect();
+        ColumnOutput {
+            kind: ColumnValues::Struct { fields },
+            validity,
         }
     }
 }

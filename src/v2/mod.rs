@@ -1,6 +1,5 @@
 mod backend;
 mod buffer;
-mod core;
 mod encode;
 mod source;
 

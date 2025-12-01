@@ -1,10 +1,9 @@
-// src/v2/core/column/builder/nullable.rs
-use super::{BufferKind, ColumnBuffer, ValueStorage};
+use super::{ColumnOutput, FinishableStorage, ValueStorage};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct NullableBuilder<S: ValueStorage> {
-    storage: S,
-    validity: Vec<bool>,
+    pub storage: S,
+    pub validity: Vec<bool>,
 }
 
 impl<S> Default for NullableBuilder<S>
@@ -19,7 +18,7 @@ where S: ValueStorage + Default
 }
 
 impl<S> NullableBuilder<S>
-where S: ValueStorage + Into<BufferKind>
+where S: ValueStorage + FinishableStorage
 {
     pub fn with_capacity(rows: usize, value_hint: usize) -> Self {
         Self {
@@ -52,10 +51,12 @@ where S: ValueStorage + Into<BufferKind>
         self.validity.len()
     }
 
-    pub fn finish(self) -> ColumnBuffer {
-        ColumnBuffer {
-            kind: self.storage.into(),
-            validity: self.validity,
+    pub fn finish(&mut self) -> ColumnOutput {
+        let len = self.validity.len();
+        let validity = std::mem::replace(&mut self.validity, Vec::with_capacity(len));
+        ColumnOutput {
+            kind: self.storage.finish(),
+            validity,
         }
     }
 }
