@@ -18,11 +18,6 @@ impl JsonRowError {
 }
 
 #[derive(Debug)]
-pub struct JsonField {
-    pub name: String,
-}
-
-#[derive(Debug)]
 pub struct JsonEncoder {
     inner: GenericRowEncoder<JsonCastPolicy>,
     fields: Vec<JsonField>,
@@ -58,6 +53,11 @@ impl RowEncoder for JsonEncoder {
     fn finish(&mut self) -> Vec<ColumnBuffer> {
         self.inner.finish()
     }
+}
+
+#[derive(Debug)]
+pub struct JsonField {
+    pub name: String,
 }
 
 #[derive(Debug)]

@@ -44,6 +44,7 @@ make_column_builder!(
     ColumnBuilder
     Null => NullStorage,
     Bool => PrimitiveStorage<bool>,
+    // Number variants
     Int8 => PrimitiveStorage<i8>,
     Int16 => PrimitiveStorage<i16>,
     Int32 => PrimitiveStorage<i32>,
@@ -52,10 +53,62 @@ make_column_builder!(
     UInt16 => PrimitiveStorage<u16>,
     UInt32 => PrimitiveStorage<u32>,
     UInt64 => PrimitiveStorage<u64>,
-    Float16 => PrimitiveStorage<half::f16>,
     Float32 => PrimitiveStorage<f32>,
     Float64 => PrimitiveStorage<f64>,
-    Utf8 => StrStorage,
+
+    // String variants
+    Utf8 => SliceStorage,
+    //  (LargeStr, LargeStringBuilder),
+    //  (StrView, StringViewBuilder),
+
+    // Timestamp variants
+    // TsSecond => PrimitiveStorage<i64>,
+    // TsMs => PrimitiveStorage<i64>,
+    // TsMicro => PrimitiveStorage<i64>,
+    // TsNano => PrimitiveStorage<i64>,
+
+    // // Date variants
+    // Date32 => PrimitiveStorage<i32>,
+    // Date64 => PrimitiveStorage<i64>,
+
+    //  // Time variants
+    //  (Time32Second, Time32SecondBuilder),
+    //  (Time32Ms, Time32MillisecondBuilder),
+    //  (Time64Micro, Time64MicrosecondBuilder),
+    //  (Time64Nano, Time64NanosecondBuilder),
+
+    //  // Duration variants
+    //  (DurationSecond, DurationSecondBuilder),
+    //  (DurationMs, DurationMillisecondBuilder),
+    //  (DurationMicro, DurationMicrosecondBuilder),
+    //  (DurationNano, DurationNanosecondBuilder),
+
+    //  // Interval variants
+    //  (IntervalYearMonth, IntervalYearMonthBuilder),
+    //  (IntervalDayTime, IntervalDayTimeBuilder),
+    //  (IntervalMonthDayNano, IntervalMonthDayNanoBuilder),
+
+    //  // Binary variants
+    //  (Binary, BinaryBuilder),
+    //  (FixedSizeBinary, FixedSizeBinaryBuilder),
+    //  (LargeBinary, LargeBinaryBuilder),
+    //  (BinaryView, BinaryViewBuilder),
+
+    //  // Decimal variants
+    //  (Decimal32, Decimal32Builder),
+    //  (Decimal128, Decimal128Builder),
+    //  (Decimal256, Decimal256Builder),
+
+    // List variants
+    // List(Vec<RawValue<'a>>),
+    //  (List, ListBuilderWrapper),
+    //  (FixedSizeList, FixedSizeListBuilderWrapper),
+    //  (LargeList, LargeListBuilderWrapper),
+
+    // Complex variants
+    // Struct(HashMap<String, RawValue<'a>>),
+    //  (Dictionary, DictionaryBuilderWrapper),
+    //  (Map, MapBuilderWrapper),
 );
 
 impl ColumnBuilder {
@@ -97,17 +150,13 @@ impl ColumnBuilder {
             UInt64 => {
                 NullableBuilder::<PrimitiveStorage<u64>>::with_capacity(rows, value_hint).into()
             }
-            Float16 => {
-                NullableBuilder::<PrimitiveStorage<half::f16>>::with_capacity(rows, value_hint)
-                    .into()
-            }
             Float32 => {
                 NullableBuilder::<PrimitiveStorage<f32>>::with_capacity(rows, value_hint).into()
             }
             Float64 => {
                 NullableBuilder::<PrimitiveStorage<f64>>::with_capacity(rows, value_hint).into()
             }
-            Utf8 => NullableBuilder::<StrStorage>::with_capacity(rows, value_hint).into(),
+            Utf8 => NullableBuilder::<SliceStorage>::with_capacity(rows, value_hint).into(),
             _ => return None, // unsupported type
         };
 

@@ -49,9 +49,6 @@ impl<P: CastPolicy> ColumnEncoder<P> {
             UInt64(b) => {
                 b.append(self.policy.coerce_u64(raw)?);
             }
-            Float16(b) => {
-                b.append(self.policy.coerce_f32(raw)?.map(|v| half::f16::from_f32(v)));
-            }
             Float32(b) => {
                 b.append(self.policy.coerce_f32(raw)?);
             }
@@ -59,7 +56,7 @@ impl<P: CastPolicy> ColumnEncoder<P> {
                 b.append(self.policy.coerce_f64(raw)?);
             }
             Utf8(b) => {
-                b.append(self.policy.coerce_str(raw)?.map(|s| s.to_string()));
+                b.append(self.policy.coerce_str(raw)?.map(|s| s.as_bytes().to_vec()));
             }
             _ => unimplemented!(),
         }

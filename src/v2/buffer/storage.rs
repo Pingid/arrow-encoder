@@ -24,7 +24,7 @@ impl ValueStorage for NullStorage {
 }
 
 impl From<NullStorage> for BufferKind {
-    fn from(s: NullStorage) -> BufferKind {
+    fn from(_: NullStorage) -> BufferKind {
         BufferKind::Null
     }
 }
@@ -62,24 +62,23 @@ macro_rules! primitive_buffer_kind {
 primitive_buffer_kind!(
     Boolean => bool,
     Int8 => i8,
-    I16 => i16,
-    I32 => i32,
-    I64 => i64,
-    UI8 => u8,
-    UI16 => u16,
-    UI32 => u32,
-    UI64 => u64,
-    F16 => half::f16,
-    F32 => f32,
-    F64 => f64,
+    Int16 => i16,
+    Int32 => i32,
+    Int64 => i64,
+    UInt8 => u8,
+    UInt16 => u16,
+    UInt32 => u32,
+    UInt64 => u64,
+    Float32 => f32,
+    Float64 => f64,
 );
 
-pub struct StrStorage {
+pub struct SliceStorage {
     offsets: Vec<i32>,
     values: Vec<u8>,
 }
 
-impl Default for StrStorage {
+impl Default for SliceStorage {
     fn default() -> Self {
         Self {
             offsets: vec![0],
@@ -88,8 +87,8 @@ impl Default for StrStorage {
     }
 }
 
-impl ValueStorage for StrStorage {
-    type Item = String;
+impl ValueStorage for SliceStorage {
+    type Item = Vec<u8>;
 
     fn with_capacity(rows: usize, bytes_hint: usize) -> Self {
         let mut offsets = Vec::with_capacity(rows + 1);
@@ -100,16 +99,16 @@ impl ValueStorage for StrStorage {
         }
     }
 
-    fn push(&mut self, s: String) {
-        self.values.extend_from_slice(s.as_bytes());
+    fn push(&mut self, s: Vec<u8>) {
+        self.values.extend_from_slice(&s);
         let last = *self.offsets.last().unwrap();
         self.offsets.push(last + s.len() as i32);
     }
 }
 
-impl From<StrStorage> for BufferKind {
-    fn from(s: StrStorage) -> BufferKind {
-        BufferKind::Str {
+impl From<SliceStorage> for BufferKind {
+    fn from(s: SliceStorage) -> BufferKind {
+        BufferKind::Slice {
             offsets: s.offsets,
             values: s.values,
         }
