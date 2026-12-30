@@ -2,3 +2,7 @@
 test-54 = "test --no-default-features --features json --features arrow-54"
 test-55 = "test --no-default-features --features json --features arrow-55"
 test-56 = "test --no-default-features --features json --features arrow-56"
+test-57 = "test --no-default-features --features json --features arrow-57"
+test-58 = "test --no-default-features --features json --features arrow-58"
+test-59 = "test --no-default-features --features json --features arrow-59"
+test-60 = "test --no-default-features --features json --features arrow-60"

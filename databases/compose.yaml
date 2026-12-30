@@ -1,0 +1,34 @@
+services:
+  # postgresql://test:test@localhost:5432/test
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+      POSTGRES_USER: test
+      POSTGRES_DB: test
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # mysql://test:test@127.0.0.1:3306/test
+  mysql:
+    image: mysql:9.7
+    environment:
+      MYSQL_ROOT_PASSWORD: test
+      MYSQL_USER: test
+      MYSQL_PASSWORD: test
+      MYSQL_DATABASE: test
+    ports:
+      - "3306:3306"
+    healthcheck:
+      # Over TCP: while it sets itself up, the server only listens on a socket.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "test", "-ptest"]
+      interval: 2s
+      timeout: 3s
+      retries: 60

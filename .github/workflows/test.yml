@@ -2,16 +2,30 @@ name: Test
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
 
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        arrow-version: [54, 55, 56]
+        include:
+          - name: arrow-54
+            flags: "--no-default-features --features arrow-54,json,postgres-sqlx,sqlite-rusqlite,sqlite-sqlx,mysql-sync,mysql-async,mysql-sqlx"
+          - name: arrow-55
+            flags: "--no-default-features --features arrow-55,json,postgres-sqlx,sqlite-rusqlite,sqlite-sqlx,mysql-sync,mysql-async,mysql-sqlx"
+          - name: arrow-56
+            flags: "--no-default-features --features arrow-56,json,postgres-sqlx,sqlite-rusqlite,sqlite-sqlx,mysql-sync,mysql-async,mysql-sqlx"
+          - name: arrow-57
+            flags: "--no-default-features --features arrow-57,json,postgres-sqlx,sqlite-rusqlite,sqlite-sqlx,mysql-sync,mysql-async,mysql-sqlx"
+          - name: arrow-58
+            flags: "--no-default-features --features arrow-58,json,postgres-sqlx,sqlite-rusqlite,sqlite-sqlx,mysql-sync,mysql-async,mysql-sqlx"
+          - name: arrow-59
+            flags: "--no-default-features --features arrow-59,json,postgres-sqlx,sqlite-rusqlite,sqlite-sqlx,mysql-sync,mysql-async,mysql-sqlx"
+          - name: arrow-60
+            flags: "--no-default-features --features arrow-60,json,postgres-sqlx,sqlite-rusqlite,sqlite-sqlx,mysql-sync,mysql-async,mysql-sqlx"
     steps:
       - uses: actions/checkout@v5
       - name: Cache cargo registry
@@ -21,9 +35,70 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-${{ matrix.name }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
+            ${{ runner.os }}-cargo-${{ matrix.name }}-
 
-      - name: Test feature arrow-${{ matrix.arrow-version }}
-        run: cargo test-${{ matrix.arrow-version }}
+      - name: Test (${{ matrix.name }})
+        run: cargo test ${{ matrix.flags }}
+
+  features:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - base: arrow-54
+            exclude: default,arrow-55,arrow-56,arrow-57,arrow-58,arrow-59,arrow-60
+          - base: arrow-55
+            exclude: default,arrow-54,arrow-56,arrow-57,arrow-58,arrow-59,arrow-60
+          - base: arrow-56
+            exclude: default,arrow-54,arrow-55,arrow-57,arrow-58,arrow-59,arrow-60
+          - base: arrow-57
+            exclude: default,arrow-54,arrow-55,arrow-56,arrow-58,arrow-59,arrow-60
+          - base: arrow-58
+            exclude: default,arrow-54,arrow-55,arrow-56,arrow-57,arrow-59,arrow-60
+          - base: arrow-59
+            exclude: default,arrow-54,arrow-55,arrow-56,arrow-57,arrow-58,arrow-60
+          - base: arrow-60
+            exclude: default,arrow-54,arrow-55,arrow-56,arrow-57,arrow-58,arrow-59
+    steps:
+      - uses: actions/checkout@v5
+      - uses: taiki-e/install-action@cargo-hack
+      - name: Check each feature (${{ matrix.base }} base)
+        run: >
+          cargo hack check --each-feature --no-dev-deps
+          --features ${{ matrix.base }}
+          --exclude-features ${{ matrix.exclude }}
+
+  pg-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start postgres
+        run: docker compose -f databases/compose.yaml up -d --wait postgres
+      - name: Run sqlx integration tests
+        env:
+          # Without this the tests return early and still pass.
+          DATABASE_URL: postgres://test:test@localhost/test
+        run: cargo test --lib codec::postgres::sqlx -- --ignored
+      - name: Stop postgres
+        if: always()
+        run: docker compose -f databases/compose.yaml down
+
+  mysql-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start mysql
+        run: docker compose -f databases/compose.yaml up -d --wait mysql
+      - name: Run MySQL integration tests
+        env:
+          MYSQL_URL: mysql://test:test@127.0.0.1:3306/test
+        run: >
+          cargo test --no-default-features
+          --features arrow-60,mysql-sync,mysql-async,mysql-sqlx
+          --lib codec::mysql -- --ignored
+      - name: Stop mysql
+        if: always()
+        run: docker compose -f databases/compose.yaml down

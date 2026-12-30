@@ -3,19 +3,90 @@ edition = "2024"
 name = "arrow-encoder"
 version = "0.0.1"
 
+[[bench]]
+name = "standalone"
+harness = false
+
+[features]
+default = ["arrow-60"]
+
+arrow-54 = ["dep:arrow_v54"]
+arrow-55 = ["dep:arrow_v55"]
+arrow-56 = ["dep:arrow_v56"]
+arrow-57 = ["dep:arrow_v57"]
+arrow-58 = ["dep:arrow_v58"]
+arrow-59 = ["dep:arrow_v59"]
+arrow-60 = ["dep:arrow_v60"]
+
+json = ["dep:base64", "dep:chrono", "dep:half", "dep:serde_json"]
+
+async = ["dep:futures", "dep:tokio", "dep:pin-project-lite"]
+
+postgres-sqlx = ["postgres-core", "async", "dep:sqlx", "sqlx/postgres"]
+postgres-core = [
+    "dep:postgres-types",
+    "dep:postgres-protocol",
+    "dep:byteorder",
+    "dep:fallible-iterator",
+    "dep:chrono",
+]
+
+sqlite-rusqlite = ["sqlite-core", "dep:rusqlite"]
+sqlite-sqlx = ["sqlite-core", "async", "dep:sqlx", "sqlx/sqlite"]
+sqlite-core = ["dep:chrono", "dep:half"]
+
+mysql-sqlx = ["mysql-core", "async", "dep:sqlx", "sqlx/mysql"]
+mysql-sync = ["mysql-core", "dep:mysql"]
+mysql-async = ["mysql-core", "async", "dep:mysql_async"]
+mysql-core = ["dep:chrono", "dep:half"]
+
+pin-project-lite = ["dep:pin-project-lite"]
+
 [dependencies]
 arrow_v54 = { package = "arrow", version = "54", optional = true }
 arrow_v55 = { package = "arrow", version = "55", optional = true }
 arrow_v56 = { package = "arrow", version = "56", optional = true }
+arrow_v57 = { package = "arrow", version = "57", optional = true }
+arrow_v58 = { package = "arrow", version = "58", optional = true }
+arrow_v59 = { package = "arrow", version = "59", optional = true }
+arrow_v60 = { package = "arrow", version = "60", optional = true }
+thiserror = "2"
+
+# JSON
+serde_json = { version = "1", optional = true }
 base64 = { version = "0.22", optional = true }
 chrono = { version = "0.4", optional = true }
 half = { version = "2.6", optional = true }
-serde_json = { version = "1", optional = true }
-thiserror = "2"
 
-[features]
-arrow-54 = ["dep:arrow_v54"]
-arrow-55 = ["dep:arrow_v55"]
-arrow-56 = ["dep:arrow_v56"]
-json = ["dep:base64", "dep:chrono", "dep:half", "dep:serde_json"]
-default = ["arrow-56", "json"]
+# Postgres
+postgres-types = { version = "0.2.9", features = ["derive"], optional = true }
+postgres-protocol = { version = "0.6", optional = true }
+fallible-iterator = { version = "0.2", optional = true }
+byteorder = { version = "1.5", optional = true }
+
+# Async
+futures = { version = "0.3", optional = true }
+tokio = { version = "1", features = [
+    "macros",
+    "rt-multi-thread",
+], optional = true }
+
+# Adapter
+sqlx = { version = "0.8.6", features = ["runtime-tokio"], optional = true }
+# A range, so that programs can use the version they already have. A build can
+# only link SQLite once: together with sqlx 0.8 it has to be 0.32.
+rusqlite = { version = ">=0.32, <0.45", default-features = false, features = [
+    "column_decltype",
+], optional = true }
+# Ranges again, but Cargo doesn't unify these by itself: see the README.
+mysql = { version = ">=26, <29", default-features = false, features = [
+    "minimal-rust",
+], optional = true }
+mysql_async = { version = ">=0.35, <0.38", default-features = false, features = [
+    "minimal-rust",
+], optional = true }
+pin-project-lite = { version = "0.2.17", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+# benches-standalone = { path = "./benches-standalone" }
